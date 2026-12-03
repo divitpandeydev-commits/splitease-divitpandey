@@ -1,0 +1,22 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f6f6f4; color: #1c1c1c; }
+.page { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { margin-bottom: 4px; }
+.sub { color: #555; margin-top: 0; }
+.card { background: #fff; border: 1px solid #e3e3e0; border-radius: 12px; padding: 16px; margin: 16px 0; }
+.row { display: flex; gap: 8px; }
+.stack { display: grid; gap: 10px; }
+input, select, button { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
+input { flex: 1; min-width: 0; }
+button { background: #111; color: #fff; border-color: #111; cursor: pointer; }
+button.link { background: none; color: #1450c8; border: none; padding: 0; margin-left: 12px; text-decoration: underline; }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; }
+.chips li { background: #eef2ff; border-radius: 999px; padding: 6px 10px; }
+.chips button { background: none; color: #111; border: none; padding: 0 2px; }
+.check { margin-right: 12px; }
+.expenses, .balances { list-style: none; padding: 0; display: grid; gap: 8px; }
+.expenses li, .balances li { display: flex; justify-content: space-between; gap: 12px; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+.notice { color: #a33; }
+.hint { color: #555; font-size: 0.9em; }
+fieldset { border: 1px solid #ddd; border-radius: 8px; }
+@media (max-width: 480px) { .row { flex-direction: column; } }
