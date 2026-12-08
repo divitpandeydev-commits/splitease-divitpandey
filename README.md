@@ -1,4 +1,4 @@
-# SplitEasy — CodGen Week 1 starter (ready to drop into your repo)
+# SplitEasy — CodGen MERN internship (Week 1 + Week 2)
 
 Built 1 Dec 2026 from the Week 1 brief (`SplitEasy_Week1_Task_Brief.pdf`,
 mail from info@codgen.in, 1 Dec 00:12 IST). Frontend only, React (Vite),
@@ -60,3 +60,66 @@ name so the Day 1 step can be marked done.
 
 `src/main.jsx` is the standard Vite one — keep the scaffold's, it already
 imports `./index.css` and `App.jsx`. No extra dependencies were added.
+## Week 2 — Save the Data (due 14 Dec 2026)
+
+SplitEasy now has a backend: an Express API in `server/` connected to
+MongoDB Atlas, and the React app loads people and expenses from it — so
+data survives a page refresh. Week 1 behaviour is unchanged (group box,
+theme, totals, balances, shared-by checkboxes, test example).
+
+### Run it locally
+
+```bash
+# 1. Server
+cd server
+npm install
+cp .env.example .env   # then put your Atlas connection string in .env as MONGO_URI
+npm start              # prints "Connected to MongoDB", runs on port 5000
+
+# 2. Client (new terminal, repo root)
+npm install
+npm run dev            # Vite proxies /api to localhost:5000
+```
+
+The client reads the API base URL from `VITE_API_URL` when set (for the
+deployed backend); otherwise it uses `http://localhost:5000`.
+
+### API
+
+| Method and path | What it does | Success |
+|---|---|---|
+| GET /api/people | List all people | 200 |
+| POST /api/people | Add a person. Body: `{ name }`. Reject duplicates. | 201 |
+| DELETE /api/people/:id | Remove a person and their expenses | 200 |
+| GET /api/expenses | List all expenses, newest first | 200 |
+| POST /api/expenses | Add an expense. Body: `{ description, amount, paidBy }` | 201 |
+| PUT /api/expenses/:id | Edit an expense | 200 |
+| DELETE /api/expenses/:id | Delete an expense | 200 |
+
+400 for bad input (missing description, amount not above 0, unknown
+person) and 404 when an id does not exist. `paidBy` is a person's name,
+e.g. `{ "description": "Dinner", "amount": 900, "paidBy": "Aman" }`.
+
+### Deploying
+
+- **Database:** create a free MongoDB Atlas cluster, allow your IP in
+  Network Access, create a database user, and copy the connection string
+  into `server/.env` as `MONGO_URI`. Never commit `.env` — ship
+  `.env.example` instead.
+- **Server:** host on Render (free tier): new Web Service from this repo,
+  root directory `server`, build command `npm install`, start command
+  `npm start`, environment variable `MONGO_URI` set in the Render
+  dashboard. Then set `VITE_API_URL` to the Render URL when deploying the
+  client on Vercel.
+- **Tests:** `cd server && npm test` runs the route checks against an
+  in-memory MongoDB (no Atlas account needed).
+
+### Verified
+
+`npm test` in `server/` passes all checks: all 7 routes with the right
+status codes, validation (missing description, amount 0/negative, unknown
+person, duplicate person → 400; unknown id → 404), deleting a person also
+deletes their expenses, and the brief's example (Aman ₹900 + Riya ₹300,
+Karan ₹0 → total ₹1,200, share ₹400 → Aman owed ₹500, Riya owes ₹100,
+Karan owes ₹400).
+
