@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import peopleRouter from "./routes/people.js";
 import expensesRouter from "./routes/expenses.js";
+import authRouter from "./routes/auth.js";
 
 const app = express();
 
@@ -11,6 +12,7 @@ app.use(express.json());
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
+app.use("/api/auth", authRouter);
 app.use("/api/people", peopleRouter);
 app.use("/api/expenses", expensesRouter);
 
