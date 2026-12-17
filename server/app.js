@@ -1,8 +1,7 @@
 import express from "express";
 import cors from "cors";
-import peopleRouter from "./routes/people.js";
-import expensesRouter from "./routes/expenses.js";
 import authRouter from "./routes/auth.js";
+import groupsRouter from "./routes/groups.js";
 
 const app = express();
 
@@ -12,9 +11,11 @@ app.use(express.json());
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
+// Week 3: accounts (register/login) and user-owned groups. Expenses live
+// inside groups now — the old /api/people and /api/expenses routes and the
+// Person model are gone.
 app.use("/api/auth", authRouter);
-app.use("/api/people", peopleRouter);
-app.use("/api/expenses", expensesRouter);
+app.use("/api/groups", groupsRouter);
 
 // Unknown route.
 app.use((req, res) => res.status(404).json({ error: "Route not found." }));
@@ -27,7 +28,9 @@ app.use((err, req, res, next) => {
     return res.status(400).json({ error: messages.join(" ") });
   }
   if (err?.code === 11000) {
-    return res.status(400).json({ error: "That person is already in the group." });
+    return res
+      .status(400)
+      .json({ error: "An account with this email already exists. Please log in." });
   }
   console.error(err);
   return res

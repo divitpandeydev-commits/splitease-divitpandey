@@ -2,6 +2,13 @@ import mongoose from "mongoose";
 
 const expenseSchema = new mongoose.Schema(
   {
+    // Week 3: every expense belongs to one group, and the group belongs
+    // to one user — so an expense is only reachable by its group's owner.
+    group: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Group",
+      required: true,
+    },
     description: {
       type: String,
       required: [true, "Description is required."],
@@ -13,7 +20,8 @@ const expenseSchema = new mongoose.Schema(
       required: [true, "Amount is required."],
       min: [0.01, "Amount must be above 0."],
     },
-    // The Week 2 brief sends paidBy as a person's name, e.g. "Aman".
+    // paidBy is a group member's name, e.g. "Aman". The route checks the
+    // name really is a member of this expense's group.
     paidBy: {
       type: String,
       required: [true, "paidBy is required."],

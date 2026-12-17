@@ -1,4 +1,4 @@
-# SplitEasy — CodGen MERN internship (Week 1 + Week 2)
+# SplitEasy — CodGen MERN internship (Week 1 + Week 2 + Week 3)
 
 Built 1 Dec 2026 from the Week 1 brief (`SplitEasy_Week1_Task_Brief.pdf`,
 mail from info@codgen.in, 1 Dec 00:12 IST). Frontend only, React (Vite),
@@ -123,3 +123,91 @@ deletes their expenses, and the brief's example (Aman ₹900 + Riya ₹300,
 Karan ₹0 → total ₹1,200, share ₹400 → Aman owed ₹500, Riya owes ₹100,
 Karan owes ₹400).
 
+## Week 3 — Accounts and Your Own Groups (due 21 Dec 2026)
+
+SplitEasy now has user accounts. You register or log in, and every group
+you create belongs to your account only — another user cannot see, open,
+edit or delete your groups or expenses. The Week 2 Person model and the
+`/api/people` and `/api/expenses` routes are gone; members are names
+inside a group, and expenses live inside their group.
+
+### What it covers
+
+- **Register / login** with name, email and password. Passwords are
+  hashed with bcrypt (`bcryptjs`) — the plain password is never stored,
+  and the hash is never sent back to the client.
+- **JWT sessions**: register/login return a token (valid 7 days). The
+  React app keeps it in `localStorage` and sends it as
+  `Authorization: Bearer <token>` on every request. Refreshing while
+  logged in stays logged in; an expired or invalid token logs you out
+  to the login screen automatically.
+- **Friendly auth errors** (stretch goal): wrong password, email already
+  registered, and short password all show a clear message.
+- **Your groups**: create a group with a name and 2–6 member names
+  (unique within the group), open it, or delete it (its expenses are
+  deleted with it).
+- **Expenses inside a group**: add, edit and delete, with who paid and
+  who shares — `paidBy` and `sharedBy` must be members of that group.
+  Totals and balances work exactly as in Week 1/2.
+- **Privacy rule**: a group that does not exist or belongs to someone
+  else returns 404 either way, so nobody can even learn that another
+  user's group exists. No token (or a bad token) returns 401.
+
+### Run it locally
+
+```bash
+# 1. Server
+cd server
+npm install
+cp .env.example .env   # put your Atlas MONGO_URI and a long random JWT_SECRET in .env
+npm start              # runs on port 5000
+
+# 2. Client (new terminal, repo root)
+npm install
+npm run dev            # open the Vite link, register, create a group
+```
+
+`JWT_SECRET` signs the login tokens — use a long random string, keep it
+only in `.env` (and in the Render dashboard when deployed), never commit
+it. The client reads the API base URL from `VITE_API_URL` when set (for
+the deployed backend); otherwise it uses `http://localhost:5000`.
+
+### API (Week 3 — replaces the Week 2 table above)
+
+| Method and path | What it does | Success |
+|---|---|---|
+| POST /api/auth/register | Create account. Body: `{ name, email, password }` → `{ token, user }` | 201 |
+| POST /api/auth/login | Log in. Body: `{ email, password }` → `{ token, user }` | 200 |
+| GET /api/auth/me | The logged-in user (needs token) | 200 |
+| GET /api/groups | List only your groups (needs token) | 200 |
+| POST /api/groups | Create group. Body: `{ name, members: [2–6 names] }` | 201 |
+| DELETE /api/groups/:id | Delete your group and its expenses | 200 |
+| GET /api/groups/:id/expenses | List the group's expenses, newest first | 200 |
+| POST /api/groups/:id/expenses | Add expense. Body: `{ description, amount, paidBy, sharedBy? }` | 201 |
+| PUT /api/groups/:id/expenses/:expenseId | Edit an expense | 200 |
+| DELETE /api/groups/:id/expenses/:expenseId | Delete an expense | 200 |
+
+Status codes: 400 for bad input (empty group name, fewer than 2 or more
+than 6 members, duplicate member names, amount not above 0, `paidBy` or
+`sharedBy` naming a non-member, email already registered), 401 for a
+missing/bad/expired token or wrong password, and 404 for a group or
+expense that does not exist **or belongs to another user**.
+
+### Verified
+
+`cd server && npm test` runs both suites against an in-memory MongoDB
+(no Atlas account needed):
+
+- `test-auth.mjs` — 12 checks: register returns a token with no
+  password/hash in the reply, duplicate email → 400, wrong password →
+  401, `/api/auth/me` without token → 401 and with token → 200.
+- `test-routes.mjs` — 38 checks: group validation (1 member, 7 members,
+  duplicate names, empty names → 400), expenses inside a group
+  (non-member `paidBy`/`sharedBy` → 400), edit/delete, the brief's
+  example (Aman ₹900 + Riya ₹300, Karan ₹0 → Aman owed ₹500, Riya owes
+  ₹100, Karan owes ₹400), deleting a group deletes its expenses, and
+  the **two-account privacy test**: user B sees none of user A's groups
+  and gets 404 on A's expenses (read, add, edit, delete) and on
+  deleting A's group; no token gets 401.
+
+The React app builds cleanly with `npm run build` at the repo root.
