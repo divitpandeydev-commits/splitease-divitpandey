@@ -1,4 +1,17 @@
-# SplitEasy — CodGen MERN internship (Week 1 + Week 2 + Week 3)
+# SplitEasy — CodGen MERN internship (Week 1 + Week 2 + Week 3 + Week 4)
+
+## Live links (Week 4)
+
+- **Live app:** https://splitease-divitpandey.vercel.app
+- **Backend health check:** https://spliteasy-server.onrender.com/api/health
+- **GitHub repo:** https://github.com/divitpandeydev-commits/splitease-divitpandey
+
+> The backend runs on Render's free plan, which sleeps when idle — the
+> first request after a quiet period can take ~30–60 seconds to wake up.
+> If the app seems stuck loading, wait a moment and refresh.
+
+![SplitEasy login screen](docs/screenshots/login.png)
+![SplitEasy group with expenses, balances and settle up](docs/screenshots/settle-up.png)
 
 Built 1 Dec 2026 from the Week 1 brief (`SplitEasy_Week1_Task_Brief.pdf`,
 mail from info@codgen.in, 1 Dec 00:12 IST). Frontend only, React (Vite),
@@ -211,3 +224,43 @@ expense that does not exist **or belongs to another user**.
   deleting A's group; no token gets 401.
 
 The React app builds cleanly with `npm run build` at the repo root.
+
+## Week 4 — Settle Up and Launch (final, due 28 Dec 2026)
+
+SplitEasy is now deployed end to end, and a group can settle up: the app
+works out the fewest payments that make everyone even.
+
+### What it covers
+
+- **Settle Up screen** in each group: payments like "Karan pays Aman ₹400",
+  or "All settled" when nobody owes anything. It refreshes automatically
+  whenever an expense is added, edited or deleted.
+- **Settlements API**: `GET /api/groups/:id/settlements` (login required,
+  owner only — another user's group returns 404, no token returns 401).
+  Returns `{ total, sharePerPerson, balances, payments }` with at most
+  (members − 1) payments. The maths (`server/utils/settlements.js`) is
+  done in integer paise, so rounding never creates a fake payment, and it
+  respects `sharedBy` subsets.
+- **Restricted CORS**: the backend only accepts browser requests from
+  `CLIENT_URL` (the deployed Vercel frontend; comma-separated list
+  allowed) plus local dev origins (`localhost:5173` / `4173`).
+- **Deployed**: frontend on Vercel (root directory = repo root,
+  `VITE_API_URL` set to the Render backend URL), backend on Render
+  (root directory `server`, build `npm install`, start `npm start`, env
+  `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`). `.env.example` files on both
+  sides list every variable with fake example values only.
+- **Render free-plan sleep**: the backend sleeps when idle, so the first
+  request can take ~30–60 seconds. That is expected, not a bug.
+
+### Verified
+
+- `server/utils/settlements.test.mjs` — 6/6 checks (`node --test`): the
+  brief's four cases (Aman 900 / Riya 300 / Karan 0 → Karan pays Aman 400,
+  Riya pays Aman 100; four people; already even; no expenses), rounding
+  (₹100 split three ways leaves no paise leftover) and `sharedBy` subsets.
+- `cd server && npm test` against an in-memory MongoDB: auth 12/12 and
+  routes 43/43, including settlements (owner 200 with correct payments,
+  other user 404, no token 401) and the two-account privacy test.
+- Live end to end on the deployed links above: health check, register,
+  create group + expenses, settle-up payments, and a second account
+  cannot see the first account's group or settlements.

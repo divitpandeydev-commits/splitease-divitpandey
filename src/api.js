@@ -152,6 +152,11 @@ export const api = {
       method: "DELETE",
     });
   },
+
+  // --- Week 4: settle up (who pays whom) ---
+  async getSettlements(groupId) {
+    return request(`/api/groups/${groupId}/settlements`);
+  },
 };
 
 export { API_URL };

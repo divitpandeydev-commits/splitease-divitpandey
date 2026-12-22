@@ -5,8 +5,44 @@ import groupsRouter from "./routes/groups.js";
 
 const app = express();
 
-// CORS first, then JSON body parsing — both before the routes.
-app.use(cors());
+// Week 4: CORS is restricted to the deployed frontend. CLIENT_URL holds
+// the allowed origin(s) — one URL, or several separated by commas (no
+// trailing slash). Local dev origins (Vite on 5173, preview on 4173) are
+// always allowed so `npm run dev` keeps working without extra setup; any
+// other website's browser requests are refused. Requests with no Origin
+// header (curl, health checks, server-to-server) are allowed through —
+// CORS only governs browsers.
+const configuredOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+// If CLIENT_URL is not set on the host yet, fall back to the known
+// production frontend so deploying this change cannot lock the live app
+// out. Setting CLIENT_URL replaces this default.
+const allowedOrigins = new Set(
+  configuredOrigins.length > 0
+    ? configuredOrigins
+    : ["https://splitease-divitpandey.vercel.app"]
+);
+const localDevOrigins = new Set([
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:4173",
+  "http://127.0.0.1:4173",
+]);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin) || localDevOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      // Not on the list: send no CORS headers, so the browser blocks the
+      // calling site from reading the response.
+      return callback(null, false);
+    },
+  })
+);
 app.use(express.json());
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));

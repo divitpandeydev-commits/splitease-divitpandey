@@ -4,6 +4,7 @@ import Group from "../models/Group.js";
 import Expense from "../models/Expense.js";
 import auth from "../middleware/auth.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { calculateSettlements } from "../utils/settlements.js";
 
 const router = express.Router();
 
@@ -167,6 +168,22 @@ router.get(
       createdAt: -1,
     });
     res.json(expenses);
+  })
+);
+
+// GET /api/groups/:id/settlements — Week 4 settle up: who pays whom so
+// everyone ends even, in at most (members - 1) payments. Same ownership
+// rule as every group route: another user's group is a 404. 200
+// Returns { total, sharePerPerson, balances, payments } where payments
+// are [{ from, to, amount }] (empty when the group is already settled).
+router.get(
+  "/:id/settlements",
+  asyncHandler(async (req, res) => {
+    const group = await findOwnedGroup(req);
+    if (!group) return res.status(404).json({ error: "Group not found." });
+
+    const expenses = await Expense.find({ group: group._id });
+    res.json(calculateSettlements(group.members, expenses));
   })
 );
 

@@ -7,7 +7,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.4.0"
   },
-  "description": "SplitEasy Week 3 backend \u2014 Express + MongoDB, JWT auth, user-owned groups (CodGen MERN internship)",
+  "description": "SplitEasy Week 4 backend \u2014 Express + MongoDB, JWT auth, user-owned groups, settle up (CodGen MERN internship)",
   "devDependencies": {
     "mongodb-memory-server": "^9.3.0"
   },
@@ -17,7 +17,7 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node test-auth.mjs && node test-routes.mjs"
+    "test": "node --test utils/settlements.test.mjs && node test-auth.mjs && node test-routes.mjs"
   },
   "type": "module",
   "version": "1.0.0"

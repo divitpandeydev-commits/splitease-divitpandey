@@ -402,6 +402,9 @@ function GroupScreen({ group, onBack }) {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
+  // Week 4: settle-up payments from the server (who pays whom).
+  const [settlements, setSettlements] = useState(null);
+  const [settlementsError, setSettlementsError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -425,6 +428,26 @@ function GroupScreen({ group, onBack }) {
     () => calcBalances(members, expenses),
     [members, expenses]
   );
+
+  // Week 4: ask the server who should pay whom. Re-runs whenever the
+  // expenses change, so adding/editing/deleting an expense refreshes the
+  // settle-up list straight away.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await api.getSettlements(group.id);
+        if (cancelled) return;
+        setSettlements(result);
+        setSettlementsError("");
+      } catch (err) {
+        if (!cancelled) setSettlementsError(err.message);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [group.id, expenses]);
 
   function resetExpenseForm() {
     setDescription("");
@@ -611,6 +634,33 @@ function GroupScreen({ group, onBack }) {
           Brief test: Aman ₹900 + Riya ₹300, Karan ₹0 → total ₹1,200, share
           ₹400 each → Aman is owed ₹500, Riya owes ₹100, Karan owes ₹400.
         </p>
+      </section>
+
+      <section className="card">
+        <h2>Settle up</h2>
+        {settlementsError ? (
+          <p className="notice">{settlementsError}</p>
+        ) : !settlements ? (
+          <p>Working out who pays whom…</p>
+        ) : settlements.payments.length === 0 ? (
+          <p>All settled — nobody owes anything. 🎉</p>
+        ) : (
+          <>
+            <p className="hint">
+              The fewest payments to make everyone even:
+            </p>
+            <ul className="balances">
+              {settlements.payments.map((p, i) => (
+                <li key={`${p.from}-${p.to}-${i}`}>
+                  <span>
+                    <strong>{p.from}</strong> pays <strong>{p.to}</strong>
+                  </span>
+                  <strong>{formatINR(p.amount)}</strong>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
     </>
   );

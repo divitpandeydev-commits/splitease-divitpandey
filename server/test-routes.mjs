@@ -359,6 +359,58 @@ async function main() {
       afterB.data.reduce((sum, x) => sum + x.amount, 0) === 1200
   );
 
+  // --- Week 4: settle up (GET /api/groups/:id/settlements) ---
+  // Brief example: Aman paid 900, Riya 300, Karan 0; share 400 each, so
+  // Karan pays Aman 400 and Riya pays Aman 100.
+  const settle = await call(
+    "GET",
+    `/api/groups/${group._id}/settlements`,
+    undefined,
+    userA.token
+  );
+  check(
+    "settlements: owner gets 200 with correct total and share",
+    settle.status === 200 &&
+      settle.data.total === 1200 &&
+      settle.data.sharePerPerson === 400,
+    `got ${settle.status} ${JSON.stringify(settle.data)}`
+  );
+  check(
+    "settlements: payments are Karan->Aman 400 and Riya->Aman 100",
+    JSON.stringify(settle.data.payments) ===
+      JSON.stringify([
+        { from: "Karan", to: "Aman", amount: 400 },
+        { from: "Riya", to: "Aman", amount: 100 },
+      ]),
+    `got ${JSON.stringify(settle.data.payments)}`
+  );
+  check(
+    "privacy: user B reading A's settlements gets 404",
+    (
+      await call(
+        "GET",
+        `/api/groups/${group._id}/settlements`,
+        undefined,
+        userB.token
+      )
+    ).status === 404
+  );
+  check(
+    "settlements: no token gets 401",
+    (await call("GET", `/api/groups/${group._id}/settlements`)).status === 401
+  );
+  check(
+    "settlements: malformed group id gets 404",
+    (
+      await call(
+        "GET",
+        "/api/groups/not-an-id/settlements",
+        undefined,
+        userA.token
+      )
+    ).status === 404
+  );
+
   // --- Delete expense, then delete group (expenses go with it) ---
   const delExpense = await call(
     "DELETE",
