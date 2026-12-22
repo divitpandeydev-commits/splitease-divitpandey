@@ -83,14 +83,20 @@ export default function GroupScreen({ group, user, onBack }) {
     })).filter((c) => c.value > 0);
     const byMonth = Object.entries(
       expenses.reduce((acc, x) => {
-        const key = new Date(x.date).toLocaleDateString("en-IN", {
-          month: "short",
-          year: "2-digit",
-        });
-        acc[key] = (acc[key] || 0) + x.amount;
+        const d = new Date(x.date);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        if (!acc[key]) {
+          acc[key] = {
+            month: d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }),
+            total: 0,
+          };
+        }
+        acc[key].total += x.amount;
         return acc;
       }, {})
-    ).map(([month, totalSpent]) => ({ month, total: totalSpent }));
+    )
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, value]) => value);
     return { total, paidByMember, topSpender, myBalance, byCategory, byMonth };
   }, [expenses, members, settlements, user.name]);
 
