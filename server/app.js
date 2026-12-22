@@ -1,24 +1,33 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import authRouter from "./routes/auth.js";
 import groupsRouter from "./routes/groups.js";
+import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
 
-// Week 4: CORS is restricted to the deployed frontend. CLIENT_URL holds
-// the allowed origin(s) — one URL, or several separated by commas (no
+// Behind Render's proxy, so rate limiting sees the real client IP.
+app.set("trust proxy", 1);
+
+// Security headers (helmet defaults) on every response.
+app.use(helmet());
+
+// CORS is restricted to the deployed frontend. CLIENT_URL holds the
+// allowed origin(s) — one URL, or several separated by commas (no
 // trailing slash). Local dev origins (Vite on 5173, preview on 4173) are
 // always allowed so `npm run dev` keeps working without extra setup; any
-// other website's browser requests are refused. Requests with no Origin
-// header (curl, health checks, server-to-server) are allowed through —
-// CORS only governs browsers.
+// other website's browser requests get no CORS headers and are blocked
+// by the browser. Requests with no Origin header (curl, health checks)
+// pass through — CORS only governs browsers.
 const configuredOrigins = (process.env.CLIENT_URL || "")
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
 // If CLIENT_URL is not set on the host yet, fall back to the known
-// production frontend so deploying this change cannot lock the live app
-// out. Setting CLIENT_URL replaces this default.
+// production frontend so a deploy cannot lock the live app out.
+// Setting CLIENT_URL replaces this default.
 const allowedOrigins = new Set(
   configuredOrigins.length > 0
     ? configuredOrigins
@@ -37,41 +46,39 @@ app.use(
       if (!origin || allowedOrigins.has(origin) || localDevOrigins.has(origin)) {
         return callback(null, true);
       }
-      // Not on the list: send no CORS headers, so the browser blocks the
-      // calling site from reading the response.
       return callback(null, false);
     },
   })
 );
-app.use(express.json());
 
-app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+// JSON bodies only, with a size cap so oversized payloads are rejected.
+app.use(express.json({ limit: "100kb" }));
 
-// Week 3: accounts (register/login) and user-owned groups. Expenses live
-// inside groups now — the old /api/people and /api/expenses routes and the
-// Person model are gone.
-app.use("/api/auth", authRouter);
-app.use("/api/groups", groupsRouter);
+app.get("/api/health", (req, res) =>
+  res.json({ status: "ok", service: "spliteasy-server" })
+);
 
-// Unknown route.
-app.use((req, res) => res.status(404).json({ error: "Route not found." }));
-
-// Central error handler. Mongoose validation / duplicate-key errors are
-// client errors (400); everything else is a 500.
-app.use((err, req, res, next) => {
-  if (err?.name === "ValidationError") {
-    const messages = Object.values(err.errors).map((e) => e.message);
-    return res.status(400).json({ error: messages.join(" ") });
-  }
-  if (err?.code === 11000) {
-    return res
-      .status(400)
-      .json({ error: "An account with this email already exists. Please log in." });
-  }
-  console.error(err);
-  return res
-    .status(err?.status || 500)
-    .json({ error: err?.message || "Server error." });
+// Auth endpoints are the brute-force target, so they get a strict limit;
+// the rest of the API gets a generous one that normal use never hits.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many attempts. Please try again in a few minutes." },
 });
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 1000,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many requests. Please slow down." },
+});
+
+app.use("/api/auth", authLimiter, authRouter);
+app.use("/api/groups", apiLimiter, groupsRouter);
+
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;

@@ -43,6 +43,44 @@ into a polished, resume-grade product.
 | Hosting | Vercel (frontend), Render (backend) |
 | Tests | Node test runner, `mongodb-memory-server` |
 
+## Project structure
+
+```
+src/
+  pages/        AuthPage, DashboardPage, GroupPage
+  components/   Charts (lazy-loaded), Skeleton
+  hooks/        useTheme (persisted dark/light)
+  services/     api.js — typed API client, token handling, 401 logout
+  constants.js  categories, test example
+server/
+  routes/       auth.js, groups.js (validation + ownership checks)
+  models/       User, Group, Expense, Settlement, Activity
+  middleware/   auth (JWT), errorHandler (consistent error shape)
+  utils/        settlements.js (pure maths), asyncHandler
+```
+
+## API overview
+
+| Method and path | What it does |
+|---|---|
+| POST /api/auth/register · /login | Create account / log in → JWT |
+| GET /api/auth/me | Current user |
+| GET / POST /api/groups | List / create your groups |
+| DELETE /api/groups/:id | Delete group and its data |
+| GET / POST /api/groups/:id/expenses | List / add expenses |
+| PUT / DELETE /api/groups/:id/expenses/:expenseId | Edit / delete expense |
+| GET /api/groups/:id/settlements | Balances + remaining payments |
+| POST /api/groups/:id/settlements/pay | Mark a payment as paid |
+| GET /api/groups/:id/settlements/history | Paid settlements |
+| GET /api/groups/:id/activity | Activity feed |
+| GET /api/groups/:id/export.csv | CSV report download |
+| GET /api/health | Health check |
+
+All group routes require a JWT and enforce ownership (404 for another
+user's group, 401 without a token). Auth routes are rate-limited,
+security headers are set with Helmet, CORS is restricted to
+`CLIENT_URL`, and every error response has the shape `{ error }`.
+
 ## Architecture notes
 
 - `server/utils/settlements.js` is a pure, framework-free module:

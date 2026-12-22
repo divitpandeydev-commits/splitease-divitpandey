@@ -4,10 +4,12 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.4.0"
   },
-  "description": "SplitEasy Week 4 backend \u2014 Express + MongoDB, JWT auth, user-owned groups, settle up (CodGen MERN internship)",
+  "description": "SplitEasy Week 4 backend — Express + MongoDB, JWT auth, user-owned groups, settle up (CodGen MERN internship)",
   "devDependencies": {
     "mongodb-memory-server": "^9.3.0"
   },
