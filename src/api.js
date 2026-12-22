@@ -83,6 +83,10 @@ function toExpense(x) {
     paidBy: x.paidBy,
     sharedBy: x.sharedBy || [],
     date: x.date,
+    category: x.category || "other",
+    notes: x.notes || "",
+    splitType: x.splitType || "equal",
+    splitDetails: x.splitDetails || [],
   };
 }
 
@@ -131,11 +135,11 @@ export const api = {
     const expenses = await request(`/api/groups/${groupId}/expenses`);
     return expenses.map(toExpense);
   },
-  async addExpense(groupId, { description, amount, paidBy, sharedBy }) {
+  async addExpense(groupId, expense) {
     return toExpense(
       await request(`/api/groups/${groupId}/expenses`, {
         method: "POST",
-        body: JSON.stringify({ description, amount, paidBy, sharedBy }),
+        body: JSON.stringify(expense),
       })
     );
   },
@@ -156,6 +160,36 @@ export const api = {
   // --- Week 4: settle up (who pays whom) ---
   async getSettlements(groupId) {
     return request(`/api/groups/${groupId}/settlements`);
+  },
+
+  // --- Advanced upgrade ---
+  async markSettlementPaid(groupId, { from, to, amount }) {
+    return request(`/api/groups/${groupId}/settlements/pay`, {
+      method: "POST",
+      body: JSON.stringify({ from, to, amount }),
+    });
+  },
+  async settlementHistory(groupId) {
+    return request(`/api/groups/${groupId}/settlements/history`);
+  },
+  async activity(groupId) {
+    return request(`/api/groups/${groupId}/activity`);
+  },
+  // CSV export returns a file, not JSON, so fetch it as a blob and
+  // trigger a browser download.
+  async exportCsv(groupId, groupName) {
+    const token = getToken();
+    const res = await fetch(`${API_URL}/api/groups/${groupId}/export.csv`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error(`Export failed (${res.status}).`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${groupName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-spliteasy-report.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   },
 };
 

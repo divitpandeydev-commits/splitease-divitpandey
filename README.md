@@ -1,4 +1,78 @@
-# SplitEasy — CodGen MERN internship (Week 1 + Week 2 + Week 3 + Week 4)
+# SplitEasy — Full-Stack Expense Splitter (MERN)
+
+SplitEasy is a full-stack expense-splitting web app: create private
+groups, track shared expenses with flexible splits, see spending
+analytics, and settle up with the fewest possible payments. Built
+during the CodGen MERN virtual internship (Weeks 1–4) and then upgraded
+into a polished, resume-grade product.
+
+## Features
+
+- **Accounts & privacy** — register/login with bcrypt-hashed passwords
+  and 7-day JWT sessions; every group is visible only to its owner
+  (another user's group returns 404, no token returns 401).
+- **Groups** — 2–6 members per group, expenses live inside groups.
+- **Flexible splits** — equal, percentage, exact amounts, or shares,
+  validated server-side so splits always add up; settle-up maths in
+  integer paise (no rounding leftovers).
+- **Expense management** — categories (food, travel, rent, bills,
+  shopping, other), notes, dates, full edit/delete, search, filters
+  (category/member/date range) and sorting.
+- **Settle up** — greedy algorithm produces at most (members − 1)
+  payments; mark payments as paid and keep a settlement history.
+- **Analytics dashboard** — total spent, your balance, top spender,
+  spending by category (donut), paid-by-member (bar) and monthly trend
+  (area) charts, lazy-loaded with Recharts.
+- **Activity feed** per group and **CSV report export** (plus
+  print/PDF-friendly layout).
+- **Modern UI** — sidebar dashboard, dark/light theme (persisted),
+  loading skeletons, empty states, micro-animations, fully responsive.
+- **Hardened API** — restricted CORS (`CLIENT_URL`), input validation
+  with friendly errors, `.env.example` on both sides, no secrets in repo.
+- **Tested** — 11 settle-up unit tests, 12 auth tests and 55 route tests
+  (including two-account privacy, unequal splits, settlement history,
+  activity and CSV export) against an in-memory MongoDB.
+
+## Tech stack
+
+| Layer | Tech |
+|---|---|
+| Frontend | React 19, Vite, Recharts, CSS custom properties (dark/light) |
+| Backend | Node.js, Express 4, JWT (`jsonwebtoken`), `bcryptjs` |
+| Database | MongoDB Atlas via Mongoose |
+| Hosting | Vercel (frontend), Render (backend) |
+| Tests | Node test runner, `mongodb-memory-server` |
+
+## Architecture notes
+
+- `server/utils/settlements.js` is a pure, framework-free module:
+  balances and payments are computed in integer paise with
+  largest-remainder rounding; paid settlements feed back into the same
+  calculation so remaining payments shrink correctly.
+- Ownership is enforced in one place (`findOwnedGroup`): a group that
+  does not exist or belongs to someone else is indistinguishable (404).
+- Charts are code-split (`React.lazy`) so Recharts is not in the
+  initial bundle.
+- New expense fields (category/notes/split) have safe defaults, so data
+  created by earlier versions keeps working unchanged.
+
+## Run locally
+
+```bash
+# Backend (terminal 1)
+cd server && npm install
+cp .env.example .env   # set MONGO_URI, JWT_SECRET, CLIENT_URL
+npm start              # http://localhost:5000
+
+# Frontend (terminal 2, repo root)
+npm install
+cp .env.example .env   # VITE_API_URL=http://localhost:5000
+npm run dev            # http://localhost:5173
+
+# Tests
+cd server && npm test
+```
+
 
 ## Live links (Week 4)
 
@@ -10,8 +84,9 @@
 > first request after a quiet period can take ~30–60 seconds to wake up.
 > If the app seems stuck loading, wait a moment and refresh.
 
-![SplitEasy login screen](docs/screenshots/login.png)
-![SplitEasy group with expenses, balances and settle up](docs/screenshots/settle-up.png)
+![SplitEasy dashboard](docs/screenshots/dashboard.png)
+![SplitEasy group workspace with charts and settle up](docs/screenshots/settle-up.png)
+![SplitEasy dark mode](docs/screenshots/dark-mode.png)
 
 Built 1 Dec 2026 from the Week 1 brief (`SplitEasy_Week1_Task_Brief.pdf`,
 mail from info@codgen.in, 1 Dec 00:12 IST). Frontend only, React (Vite),
@@ -254,13 +329,24 @@ works out the fewest payments that make everyone even.
 
 ### Verified
 
-- `server/utils/settlements.test.mjs` — 6/6 checks (`node --test`): the
+- `server/utils/settlements.test.mjs` — 11/11 checks (incl. unequal splits and paid settlements) (`node --test`): the
   brief's four cases (Aman 900 / Riya 300 / Karan 0 → Karan pays Aman 400,
   Riya pays Aman 100; four people; already even; no expenses), rounding
   (₹100 split three ways leaves no paise leftover) and `sharedBy` subsets.
 - `cd server && npm test` against an in-memory MongoDB: auth 12/12 and
-  routes 43/43, including settlements (owner 200 with correct payments,
+  routes 55/55, including settlements (owner 200 with correct payments,
   other user 404, no token 401) and the two-account privacy test.
 - Live end to end on the deployed links above: health check, register,
   create group + expenses, settle-up payments, and a second account
   cannot see the first account's group or settlements.
+
+## Advanced upgrade (after Week 4)
+
+After the CodGen Week 4 submission scope, SplitEasy was upgraded into a
+resume-grade product: a redesigned dashboard UI (sidebar layout,
+dark/light theme, skeletons, responsive), Recharts analytics (category,
+member and monthly-trend charts), expense categories/notes/dates,
+unequal splits (percentage/exact/shares), search/filter/sort,
+mark-as-paid settlements with history, a per-group activity feed, and
+CSV export. All earlier data and accounts keep working — new fields
+have safe defaults and nothing was deleted.

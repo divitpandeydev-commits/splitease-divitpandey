@@ -86,3 +86,80 @@ test("sharedBy subset: only the sharers carry that expense", () => {
   ]);
   assertAllSettled(result);
 });
+
+test("percentage split: 50/30/20 of 1000", () => {
+  const result = calculateSettlements(
+    ["Aman", "Riya", "Karan"],
+    [{
+      amount: 1000, paidBy: "Aman", splitType: "percentage",
+      splitDetails: [
+        { name: "Aman", value: 50 },
+        { name: "Riya", value: 30 },
+        { name: "Karan", value: 20 },
+      ],
+    }]
+  );
+  assert.deepEqual(result.payments, [
+    { from: "Riya", to: "Aman", amount: 300 },
+    { from: "Karan", to: "Aman", amount: 200 },
+  ]);
+  assertAllSettled(result);
+});
+
+test("exact split: shares are the exact amounts", () => {
+  const result = calculateSettlements(
+    ["Aman", "Riya"],
+    [{
+      amount: 750, paidBy: "Riya", splitType: "exact",
+      splitDetails: [
+        { name: "Aman", value: 500 },
+        { name: "Riya", value: 250 },
+      ],
+    }]
+  );
+  assert.deepEqual(result.payments, [{ from: "Aman", to: "Riya", amount: 500 }]);
+  assertAllSettled(result);
+});
+
+test("shares split: 2:1 weights on 900", () => {
+  const result = calculateSettlements(
+    ["Aman", "Riya"],
+    [{
+      amount: 900, paidBy: "Aman", splitType: "shares",
+      splitDetails: [
+        { name: "Aman", value: 2 },
+        { name: "Riya", value: 1 },
+      ],
+    }]
+  );
+  assert.deepEqual(result.payments, [{ from: "Riya", to: "Aman", amount: 300 }]);
+  assertAllSettled(result);
+});
+
+test("paid settlement reduces remaining payments", () => {
+  const result = calculateSettlements(
+    ["Aman", "Riya", "Karan"],
+    [
+      { amount: 900, paidBy: "Aman" },
+      { amount: 300, paidBy: "Riya" },
+    ],
+    [{ from: "Karan", to: "Aman", amount: 400 }]
+  );
+  assert.deepEqual(result.payments, [{ from: "Riya", to: "Aman", amount: 100 }]);
+  assertAllSettled(result);
+});
+
+test("all settlements paid means no payments left", () => {
+  const result = calculateSettlements(
+    ["Aman", "Riya", "Karan"],
+    [
+      { amount: 900, paidBy: "Aman" },
+      { amount: 300, paidBy: "Riya" },
+    ],
+    [
+      { from: "Karan", to: "Aman", amount: 400 },
+      { from: "Riya", to: "Aman", amount: 100 },
+    ]
+  );
+  assert.deepEqual(result.payments, []);
+});

@@ -474,6 +474,160 @@ async function main() {
       .status === 404
   );
 
+
+  // --- Advanced upgrade: categories, unequal splits, settle history,
+  // activity feed, CSV export (fresh group so earlier checks stay valid) ---
+  const advGroup = (
+    await call(
+      "POST",
+      "/api/groups",
+      { name: "Trip", members: ["Aman", "Riya", "Karan"] },
+      userA.token
+    )
+  ).data;
+  const advId = advGroup._id;
+
+  const pct = await call(
+    "POST",
+    `/api/groups/${advId}/expenses`,
+    {
+      description: "Hotel", amount: 1000, paidBy: "Aman",
+      category: "travel", notes: "2 nights",
+      splitType: "percentage",
+      splitDetails: [
+        { name: "Aman", value: 50 },
+        { name: "Riya", value: 30 },
+        { name: "Karan", value: 20 },
+      ],
+    },
+    userA.token
+  );
+  check(
+    "advanced: percentage-split expense with category/notes saved",
+    pct.status === 201 && pct.data.category === "travel" && pct.data.notes === "2 nights",
+    `got ${pct.status} ${JSON.stringify(pct.data)}`
+  );
+  check(
+    "advanced: percentages not adding to 100 return 400",
+    (
+      await call(
+        "POST",
+        `/api/groups/${advId}/expenses`,
+        {
+          description: "Bad", amount: 100, paidBy: "Aman",
+          splitType: "percentage",
+          splitDetails: [{ name: "Aman", value: 60 }, { name: "Riya", value: 30 }],
+        },
+        userA.token
+      )
+    ).status === 400
+  );
+  check(
+    "advanced: exact amounts not adding to total return 400",
+    (
+      await call(
+        "POST",
+        `/api/groups/${advId}/expenses`,
+        {
+          description: "Bad", amount: 100, paidBy: "Aman",
+          splitType: "exact",
+          splitDetails: [{ name: "Aman", value: 60 }, { name: "Riya", value: 30 }],
+        },
+        userA.token
+      )
+    ).status === 400
+  );
+  check(
+    "advanced: unknown category returns 400",
+    (
+      await call(
+        "POST",
+        `/api/groups/${advId}/expenses`,
+        { description: "Bad", amount: 100, paidBy: "Aman", category: "luxury" },
+        userA.token
+      )
+    ).status === 400
+  );
+
+  const advSettle = await call("GET", `/api/groups/${advId}/settlements`, undefined, userA.token);
+  check(
+    "advanced: unequal split payments Riya->Aman 300, Karan->Aman 200",
+    JSON.stringify(advSettle.data.payments) ===
+      JSON.stringify([
+        { from: "Riya", to: "Aman", amount: 300 },
+        { from: "Karan", to: "Aman", amount: 200 },
+      ]),
+    `got ${JSON.stringify(advSettle.data.payments)}`
+  );
+
+  const payRes = await call(
+    "POST",
+    `/api/groups/${advId}/settlements/pay`,
+    { from: "Riya", to: "Aman", amount: 300 },
+    userA.token
+  );
+  check("advanced: mark settlement paid returns 201", payRes.status === 201);
+  const afterPay = await call("GET", `/api/groups/${advId}/settlements`, undefined, userA.token);
+  check(
+    "advanced: paid settlement leaves only Karan->Aman 200",
+    JSON.stringify(afterPay.data.payments) ===
+      JSON.stringify([{ from: "Karan", to: "Aman", amount: 200 }]),
+    `got ${JSON.stringify(afterPay.data.payments)}`
+  );
+  const history = await call(
+    "GET",
+    `/api/groups/${advId}/settlements/history`,
+    undefined,
+    userA.token
+  );
+  check(
+    "advanced: settlement history has the paid entry",
+    history.status === 200 && history.data.length === 1 && history.data[0].amount === 300
+  );
+  check(
+    "privacy: user B marking A's settlement paid gets 404",
+    (
+      await call(
+        "POST",
+        `/api/groups/${advId}/settlements/pay`,
+        { from: "Karan", to: "Aman", amount: 200 },
+        userB.token
+      )
+    ).status === 404
+  );
+
+  const activity = await call("GET", `/api/groups/${advId}/activity`, undefined, userA.token);
+  check(
+    "advanced: activity feed records group, expense and settlement",
+    activity.status === 200 &&
+      activity.data.some((a) => a.type === "group_created") &&
+      activity.data.some((a) => a.type === "expense_added") &&
+      activity.data.some((a) => a.type === "settlement_paid"),
+    `got ${JSON.stringify(activity.data?.map((a) => a.type))}`
+  );
+
+  // CSV export needs the raw body, so fetch directly instead of call().
+  const csvRes = await fetch(`${base}/api/groups/${advId}/export.csv`, {
+    headers: { Authorization: `Bearer ${userA.token}` },
+  });
+  const csvText = await csvRes.text();
+  check(
+    "advanced: CSV export contains expenses and remaining payment",
+    csvRes.status === 200 &&
+      csvText.includes("Hotel") &&
+      csvText.includes("Karan") &&
+      csvText.includes("Remaining payments"),
+    `got ${csvRes.status}`
+  );
+  check(
+    "privacy: user B exporting A's group gets 404",
+    (
+      await fetch(`${base}/api/groups/${advId}/export.csv`, {
+        headers: { Authorization: `Bearer ${userB.token}` },
+      })
+    ).status === 404
+  );
+
   console.log(`\n${passed} passed, ${failed} failed`);
   server.close();
   await mongoose.disconnect();

@@ -31,6 +31,34 @@ const expenseSchema = new mongoose.Schema(
     // which people share this expense. Empty/missing = everyone.
     sharedBy: { type: [String], default: undefined },
     date: { type: Date, default: Date.now },
+    // Advanced upgrade (post Week 4): categories, notes and unequal
+    // splits. All optional with safe defaults, so expenses created by
+    // earlier versions keep working unchanged (category "other",
+    // equal split among sharedBy).
+    category: {
+      type: String,
+      enum: ["food", "travel", "rent", "bills", "shopping", "other"],
+      default: "other",
+    },
+    notes: { type: String, trim: true, maxlength: 500, default: "" },
+    splitType: {
+      type: String,
+      enum: ["equal", "percentage", "exact", "shares"],
+      default: "equal",
+    },
+    // For unequal splits: [{ name, value }] where value is a percentage,
+    // an exact rupee amount, or a share weight, depending on splitType.
+    // The route validates that the values add up correctly.
+    splitDetails: {
+      type: [
+        {
+          _id: false,
+          name: { type: String, required: true, trim: true },
+          value: { type: Number, required: true, min: 0 },
+        },
+      ],
+      default: undefined,
+    },
   },
   { timestamps: true }
 );
